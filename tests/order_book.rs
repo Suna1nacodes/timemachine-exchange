@@ -16,3 +16,11 @@ fn best_bid_is_highest_price() {
     book.add_limit(3, Side::Buy, 101, 5);
     assert_eq!(book.best_bid(), Some(102));
 }
+
+#[test]
+fn best_ask_is_lowest_price() {
+    let mut book = OrderBook::new();
+    book.add_limit(1, Side::Sell, 105, 5);
+    book.add_limit(2, Side::Sell, 103, 5);
+    assert_eq!(book.best_ask(), Some(103));
+}
