@@ -14,20 +14,87 @@ impl OrderBook {
         Self::default()
     }
 
-    pub fn add_limit(&mut self, id: OrderId, side: Side, price: Price, qty: Qty) {
-        let order = Order {
-            id,
-            side,
-            price,
-            qty,
-            seq: self.next_seq,
-        };
+    pub fn add_limit(&mut self, id: OrderId, side: Side, price: Price, qty: Qty) -> Vec<Trade> {
+        let seq = self.next_seq;
         self.next_seq += 1;
-        let book = match side {
-            Side::Buy => &mut self.bids,
-            Side::Sell => &mut self.asks,
-        };
-        book.entry(price).or_default().push_back(order);
+
+        let mut trades = Vec::new();
+        let mut remaining = qty;
+
+        match side {
+            Side::Buy => {
+                while remaining > 0 {
+                    let Some(&best) = self.asks.keys().next() else {
+                        break;
+                    };
+                    if best > price {
+                        break;
+                    }
+                    remaining = Self::fill_level(&mut self.asks, best, id, remaining, &mut trades);
+                }
+            }
+            Side::Sell => {
+                while remaining > 0 {
+                    let Some(&best) = self.bids.keys().next_back() else {
+                        break;
+                    };
+                    if best < price {
+                        break;
+                    }
+                    remaining = Self::fill_level(&mut self.bids, best, id, remaining, &mut trades);
+                }
+            }
+        }
+
+        if remaining > 0 {
+            let order = Order {
+                id,
+                side,
+                price,
+                qty: remaining,
+                seq,
+            };
+            let book = match side {
+                Side::Buy => &mut self.bids,
+                Side::Sell => &mut self.asks,
+            };
+            book.entry(price).or_default().push_back(order);
+        }
+
+        trades
+    }
+
+    // Trades against the waiting orders at one price, oldest first.
+    // Returns how much of the incoming order is still unfilled.
+    fn fill_level(
+        book: &mut BTreeMap<Price, VecDeque<Order>>,
+        level: Price,
+        taker_id: OrderId,
+        mut remaining: Qty,
+        trades: &mut Vec<Trade>,
+    ) -> Qty {
+        let queue = book.get_mut(&level).expect("level exists");
+        while remaining > 0 {
+            let Some(maker) = queue.front_mut() else {
+                break;
+            };
+            let fill = remaining.min(maker.qty);
+            trades.push(Trade {
+                taker_id,
+                maker_id: maker.id,
+                price: level,
+                qty: fill,
+            });
+            maker.qty -= fill;
+            remaining -= fill;
+            if maker.qty == 0 {
+                queue.pop_front();
+            }
+        }
+        if queue.is_empty() {
+            book.remove(&level);
+        }
+        remaining
     }
 
     pub fn best_bid(&self) -> Option<Price> {
