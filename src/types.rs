@@ -16,3 +16,11 @@ pub struct Order {
     pub qty: Qty,
     pub seq: u64, // arrival order, used later for time priority and replay
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Trade {
+    pub taker_id: OrderId, // the order that just arrived
+    pub maker_id: OrderId, // the order that was already waiting
+    pub price: Price,      // trades happen at the waiting order's price
+    pub qty: Qty,
+}
