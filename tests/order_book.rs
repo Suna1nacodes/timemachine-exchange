@@ -47,3 +47,17 @@ fn crossing_buy_fills_resting_sell() {
     assert_eq!(book.best_ask(), None);
     assert_eq!(book.best_bid(), None);
 }
+
+#[test]
+fn partial_fill_rests_the_remainder() {
+    let mut book = OrderBook::new();
+    book.add_limit(1, Side::Sell, 100, 3);
+    let trades = book.add_limit(2, Side::Buy, 100, 5);
+    assert_eq!(
+        trades,
+        vec![Trade { taker_id: 2, maker_id: 1, price: 100, qty: 3 }]
+    );
+    assert_eq!(book.best_ask(), None);
+    assert_eq!(book.best_bid(), Some(100));
+    assert_eq!(book.depth_at(Side::Buy, 100), 2);
+}
