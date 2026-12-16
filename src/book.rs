@@ -37,4 +37,18 @@ impl OrderBook {
     pub fn best_ask(&self) -> Option<Price> {
         self.asks.keys().next().copied()
     }
+
+    pub fn spread(&self) -> Option<Price> {
+        Some(self.best_ask()? - self.best_bid()?)
+    }
+
+    pub fn depth_at(&self, side: Side, price: Price) -> Qty {
+        let book = match side {
+            Side::Buy => &self.bids,
+            Side::Sell => &self.asks,
+        };
+        book.get(&price)
+            .map(|q| q.iter().map(|o| o.qty).sum())
+            .unwrap_or(0)
+    }
 }
