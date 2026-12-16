@@ -42,7 +42,12 @@ fn crossing_buy_fills_resting_sell() {
     let trades = book.add_limit(2, Side::Buy, 100, 5);
     assert_eq!(
         trades,
-        vec![Trade { taker_id: 2, maker_id: 1, price: 100, qty: 5 }]
+        vec![Trade {
+            taker_id: 2,
+            maker_id: 1,
+            price: 100,
+            qty: 5
+        }]
     );
     assert_eq!(book.best_ask(), None);
     assert_eq!(book.best_bid(), None);
@@ -55,7 +60,12 @@ fn partial_fill_rests_the_remainder() {
     let trades = book.add_limit(2, Side::Buy, 100, 5);
     assert_eq!(
         trades,
-        vec![Trade { taker_id: 2, maker_id: 1, price: 100, qty: 3 }]
+        vec![Trade {
+            taker_id: 2,
+            maker_id: 1,
+            price: 100,
+            qty: 3
+        }]
     );
     assert_eq!(book.best_ask(), None);
     assert_eq!(book.best_bid(), Some(100));
@@ -71,8 +81,18 @@ fn earlier_order_at_same_price_fills_first() {
     assert_eq!(
         trades,
         vec![
-            Trade { taker_id: 3, maker_id: 1, price: 100, qty: 2 },
-            Trade { taker_id: 3, maker_id: 2, price: 100, qty: 1 },
+            Trade {
+                taker_id: 3,
+                maker_id: 1,
+                price: 100,
+                qty: 2
+            },
+            Trade {
+                taker_id: 3,
+                maker_id: 2,
+                price: 100,
+                qty: 1
+            },
         ]
     );
     assert_eq!(book.depth_at(Side::Sell, 100), 1);
