@@ -44,3 +44,16 @@ fn replay_produces_the_expected_trades() {
         ]
     );
 }
+
+#[test]
+fn same_log_gives_same_result_every_time() {
+    let events = sample_events();
+    let (a, trades_a) = Exchange::replay(&events);
+    let (b, trades_b) = Exchange::replay(&events);
+    assert_eq!(trades_a, trades_b);
+    assert_eq!(a.book().snapshot(), b.book().snapshot());
+
+    // Sanity check: only order 4 (buy) and order 2 (sell) are left resting.
+    let ids: Vec<u64> = a.book().snapshot().iter().map(|o| o.id).collect();
+    assert_eq!(ids, vec![4, 2]);
+}
