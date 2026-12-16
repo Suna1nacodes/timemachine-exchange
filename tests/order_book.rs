@@ -97,3 +97,17 @@ fn earlier_order_at_same_price_fills_first() {
     );
     assert_eq!(book.depth_at(Side::Sell, 100), 1);
 }
+
+#[test]
+fn cancel_removes_resting_order() {
+    let mut book = OrderBook::new();
+    book.add_limit(1, Side::Sell, 100, 5);
+    assert!(book.cancel(1));
+    assert_eq!(book.best_ask(), None);
+}
+
+#[test]
+fn cancel_unknown_order_returns_false() {
+    let mut book = OrderBook::new();
+    assert!(!book.cancel(99));
+}

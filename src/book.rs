@@ -96,7 +96,25 @@ impl OrderBook {
         }
         remaining
     }
-
+    pub fn cancel(&mut self, id: OrderId) -> bool {
+        for book in [&mut self.bids, &mut self.asks] {
+            let mut found = None;
+            for (price, queue) in book.iter_mut() {
+                if let Some(pos) = queue.iter().position(|o| o.id == id) {
+                    queue.remove(pos);
+                    found = Some((*price, queue.is_empty()));
+                    break;
+                }
+            }
+            if let Some((price, now_empty)) = found {
+                if now_empty {
+                    book.remove(&price);
+                }
+                return true;
+            }
+        }
+        false
+    }
     pub fn best_bid(&self) -> Option<Price> {
         self.bids.keys().next_back().copied()
     }
