@@ -61,3 +61,19 @@ fn partial_fill_rests_the_remainder() {
     assert_eq!(book.best_bid(), Some(100));
     assert_eq!(book.depth_at(Side::Buy, 100), 2);
 }
+
+#[test]
+fn earlier_order_at_same_price_fills_first() {
+    let mut book = OrderBook::new();
+    book.add_limit(1, Side::Sell, 100, 2);
+    book.add_limit(2, Side::Sell, 100, 2);
+    let trades = book.add_limit(3, Side::Buy, 100, 3);
+    assert_eq!(
+        trades,
+        vec![
+            Trade { taker_id: 3, maker_id: 1, price: 100, qty: 2 },
+            Trade { taker_id: 3, maker_id: 2, price: 100, qty: 1 },
+        ]
+    );
+    assert_eq!(book.depth_at(Side::Sell, 100), 1);
+}
