@@ -111,3 +111,31 @@ fn cancel_unknown_order_returns_false() {
     let mut book = OrderBook::new();
     assert!(!book.cancel(99));
 }
+
+#[test]
+fn modify_moves_order_to_new_price() {
+    let mut book = OrderBook::new();
+    book.add_limit(1, Side::Buy, 100, 5);
+    let trades = book.modify(1, 101, 5);
+    assert_eq!(trades, Some(vec![]));
+    assert_eq!(book.best_bid(), Some(101));
+    assert_eq!(book.depth_at(Side::Buy, 100), 0);
+}
+
+#[test]
+fn modify_unknown_order_returns_none() {
+    let mut book = OrderBook::new();
+    assert_eq!(book.modify(99, 100, 5), None);
+}
+
+#[test]
+fn modify_that_crosses_the_book_trades() {
+    let mut book = OrderBook::new();
+    book.add_limit(1, Side::Sell, 105, 2);
+    book.add_limit(2, Side::Buy, 100, 2);
+    let trades = book.modify(2, 105, 2);
+    assert_eq!(
+        trades,
+        Some(vec![Trade { taker_id: 2, maker_id: 1, price: 105, qty: 2 }])
+    );
+}
