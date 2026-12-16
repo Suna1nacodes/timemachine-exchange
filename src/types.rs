@@ -7,3 +7,12 @@ pub enum Side {
     Buy,
     Sell,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Order {
+    pub id: OrderId,
+    pub side: Side,
+    pub price: Price,
+    pub qty: Qty,
+    pub seq: u64, // arrival order, used later for time priority and replay
+}
