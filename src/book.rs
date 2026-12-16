@@ -14,6 +14,22 @@ impl OrderBook {
         Self::default()
     }
 
+    pub fn add_limit(&mut self, id: OrderId, side: Side, price: Price, qty: Qty) {
+        let order = Order {
+            id,
+            side,
+            price,
+            qty,
+            seq: self.next_seq,
+        };
+        self.next_seq += 1;
+        let book = match side {
+            Side::Buy => &mut self.bids,
+            Side::Sell => &mut self.asks,
+        };
+        book.entry(price).or_default().push_back(order);
+    }
+
     pub fn best_bid(&self) -> Option<Price> {
         self.bids.keys().next_back().copied()
     }
