@@ -136,6 +136,11 @@ fn modify_that_crosses_the_book_trades() {
     let trades = book.modify(2, 105, 2);
     assert_eq!(
         trades,
-        Some(vec![Trade { taker_id: 2, maker_id: 1, price: 105, qty: 2 }])
+        Some(vec![Trade {
+            taker_id: 2,
+            maker_id: 1,
+            price: 105,
+            qty: 2
+        }])
     );
 }
