@@ -57,3 +57,18 @@ fn same_log_gives_same_result_every_time() {
     let ids: Vec<u64> = a.book().snapshot().iter().map(|o| o.id).collect();
     assert_eq!(ids, vec![4, 2]);
 }
+
+#[test]
+fn text_log_round_trips_through_replay() {
+    let mut live = Exchange::new();
+    let mut live_trades = Vec::new();
+    for e in sample_events() {
+        live_trades.extend(live.apply(e));
+    }
+
+    let text = live.log_to_text();
+    let (replayed, replay_trades) = Exchange::replay_text(&text).expect("log parses");
+
+    assert_eq!(live_trades, replay_trades);
+    assert_eq!(live.book().snapshot(), replayed.book().snapshot());
+}
