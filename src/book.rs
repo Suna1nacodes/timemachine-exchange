@@ -18,33 +18,7 @@ impl OrderBook {
         let seq = self.next_seq;
         self.next_seq += 1;
 
-        let mut trades = Vec::new();
-        let mut remaining = qty;
-
-        match side {
-            Side::Buy => {
-                while remaining > 0 {
-                    let Some(&best) = self.asks.keys().next() else {
-                        break;
-                    };
-                    if best > price {
-                        break;
-                    }
-                    remaining = Self::fill_level(&mut self.asks, best, id, remaining, &mut trades);
-                }
-            }
-            Side::Sell => {
-                while remaining > 0 {
-                    let Some(&best) = self.bids.keys().next_back() else {
-                        break;
-                    };
-                    if best < price {
-                        break;
-                    }
-                    remaining = Self::fill_level(&mut self.bids, best, id, remaining, &mut trades);
-                }
-            }
-        }
+        let (trades, remaining) = self.execute(id, side, Some(price), qty);
 
         if remaining > 0 {
             let order = Order {
@@ -62,6 +36,52 @@ impl OrderBook {
         }
 
         trades
+    }
+
+    // A market order trades at any price and never rests on the book.
+    pub fn add_market(&mut self, id: OrderId, side: Side, qty: Qty) -> Vec<Trade> {
+        self.next_seq += 1;
+        self.execute(id, side, None, qty).0
+    }
+
+    // Shared matching loop. `limit` is the worst price the taker accepts
+    // (None means any price). Returns the trades and the unfilled quantity.
+    fn execute(
+        &mut self,
+        id: OrderId,
+        side: Side,
+        limit: Option<Price>,
+        qty: Qty,
+    ) -> (Vec<Trade>, Qty) {
+        let mut trades = Vec::new();
+        let mut remaining = qty;
+
+        match side {
+            Side::Buy => {
+                while remaining > 0 {
+                    let Some(&best) = self.asks.keys().next() else {
+                        break;
+                    };
+                    if limit.is_some_and(|p| best > p) {
+                        break;
+                    }
+                    remaining = Self::fill_level(&mut self.asks, best, id, remaining, &mut trades);
+                }
+            }
+            Side::Sell => {
+                while remaining > 0 {
+                    let Some(&best) = self.bids.keys().next_back() else {
+                        break;
+                    };
+                    if limit.is_some_and(|p| best < p) {
+                        break;
+                    }
+                    remaining = Self::fill_level(&mut self.bids, best, id, remaining, &mut trades);
+                }
+            }
+        }
+
+        (trades, remaining)
     }
 
     // Trades against the waiting orders at one price, oldest first.
@@ -95,6 +115,43 @@ impl OrderBook {
             book.remove(&level);
         }
         remaining
+    }
+
+    pub fn cancel(&mut self, id: OrderId) -> bool {
+        for book in [&mut self.bids, &mut self.asks] {
+            let mut found = None;
+            for (price, queue) in book.iter_mut() {
+                if let Some(pos) = queue.iter().position(|o| o.id == id) {
+                    queue.remove(pos);
+                    found = Some((*price, queue.is_empty()));
+                    break;
+                }
+            }
+            if let Some((price, now_empty)) = found {
+                if now_empty {
+                    book.remove(&price);
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    fn side_of(&self, id: OrderId) -> Option<Side> {
+        if self.bids.values().any(|q| q.iter().any(|o| o.id == id)) {
+            Some(Side::Buy)
+        } else if self.asks.values().any(|q| q.iter().any(|o| o.id == id)) {
+            Some(Side::Sell)
+        } else {
+            None
+        }
+    }
+
+    // Modify = cancel + re-add, so the order goes to the back of the queue.
+    pub fn modify(&mut self, id: OrderId, new_price: Price, new_qty: Qty) -> Option<Vec<Trade>> {
+        let side = self.side_of(id)?;
+        self.cancel(id);
+        Some(self.add_limit(id, side, new_price, new_qty))
     }
 
     pub fn best_bid(&self) -> Option<Price> {
