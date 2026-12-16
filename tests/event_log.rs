@@ -1,6 +1,18 @@
 use timemachine_exchange::event::Event;
-use timemachine_exchange::types::Side;
+use timemachine_exchange::exchange::Exchange;
+use timemachine_exchange::types::{Side, Trade};
 
+fn sample_events() -> Vec<Event> {
+    vec![
+        Event::Limit { id: 1, side: Side::Sell, price: 100, qty: 5 },
+        Event::Limit { id: 2, side: Side::Sell, price: 101, qty: 5 },
+        Event::Limit { id: 3, side: Side::Buy, price: 99, qty: 4 },
+        Event::Limit { id: 4, side: Side::Buy, price: 100, qty: 7 },
+        Event::Cancel { id: 3 },
+        Event::Market { id: 5, side: Side::Buy, qty: 2 },
+        Event::Modify { id: 2, price: 102, qty: 3 },
+    ]
+}
 #[test]
 fn every_event_survives_a_text_round_trip() {
     let events = vec![
@@ -19,4 +31,16 @@ fn parse_rejects_garbage() {
     assert_eq!(Event::parse("hello"), None);
     assert_eq!(Event::parse("L 1 X 100 5"), None);
     assert_eq!(Event::parse(""), None);
+}
+
+#[test]
+fn replay_produces_the_expected_trades() {
+    let (_, trades) = Exchange::replay(&sample_events());
+    assert_eq!(
+        trades,
+        vec![
+            Trade { taker_id: 4, maker_id: 1, price: 100, qty: 5 },
+            Trade { taker_id: 5, maker_id: 2, price: 101, qty: 2 },
+        ]
+    );
 }
