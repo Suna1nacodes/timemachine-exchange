@@ -42,12 +42,7 @@ fn crossing_buy_fills_resting_sell() {
     let trades = book.add_limit(2, Side::Buy, 100, 5);
     assert_eq!(
         trades,
-        vec![Trade {
-            taker_id: 2,
-            maker_id: 1,
-            price: 100,
-            qty: 5
-        }]
+        vec![Trade { taker_id: 2, maker_id: 1, price: 100, qty: 5 }]
     );
     assert_eq!(book.best_ask(), None);
     assert_eq!(book.best_bid(), None);
@@ -60,12 +55,7 @@ fn partial_fill_rests_the_remainder() {
     let trades = book.add_limit(2, Side::Buy, 100, 5);
     assert_eq!(
         trades,
-        vec![Trade {
-            taker_id: 2,
-            maker_id: 1,
-            price: 100,
-            qty: 3
-        }]
+        vec![Trade { taker_id: 2, maker_id: 1, price: 100, qty: 3 }]
     );
     assert_eq!(book.best_ask(), None);
     assert_eq!(book.best_bid(), Some(100));
@@ -81,18 +71,8 @@ fn earlier_order_at_same_price_fills_first() {
     assert_eq!(
         trades,
         vec![
-            Trade {
-                taker_id: 3,
-                maker_id: 1,
-                price: 100,
-                qty: 2
-            },
-            Trade {
-                taker_id: 3,
-                maker_id: 2,
-                price: 100,
-                qty: 1
-            },
+            Trade { taker_id: 3, maker_id: 1, price: 100, qty: 2 },
+            Trade { taker_id: 3, maker_id: 2, price: 100, qty: 1 },
         ]
     );
     assert_eq!(book.depth_at(Side::Sell, 100), 1);
@@ -136,11 +116,31 @@ fn modify_that_crosses_the_book_trades() {
     let trades = book.modify(2, 105, 2);
     assert_eq!(
         trades,
-        Some(vec![Trade {
-            taker_id: 2,
-            maker_id: 1,
-            price: 105,
-            qty: 2
-        }])
+        Some(vec![Trade { taker_id: 2, maker_id: 1, price: 105, qty: 2 }])
     );
+}
+
+#[test]
+fn market_buy_sweeps_multiple_levels() {
+    let mut book = OrderBook::new();
+    book.add_limit(1, Side::Sell, 100, 2);
+    book.add_limit(2, Side::Sell, 101, 2);
+    let trades = book.add_market(3, Side::Buy, 3);
+    assert_eq!(
+        trades,
+        vec![
+            Trade { taker_id: 3, maker_id: 1, price: 100, qty: 2 },
+            Trade { taker_id: 3, maker_id: 2, price: 101, qty: 1 },
+        ]
+    );
+    assert_eq!(book.depth_at(Side::Sell, 101), 1);
+}
+
+#[test]
+fn market_order_never_rests_on_the_book() {
+    let mut book = OrderBook::new();
+    book.add_limit(1, Side::Sell, 100, 2);
+    let trades = book.add_market(2, Side::Buy, 5);
+    assert_eq!(trades.len(), 1);
+    assert_eq!(book.best_bid(), None);
 }
