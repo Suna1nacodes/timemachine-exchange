@@ -153,7 +153,16 @@ impl OrderBook {
         self.cancel(id);
         Some(self.add_limit(id, side, new_price, new_qty))
     }
-
+    // Every resting order, best bids first, then asks from lowest price up.
+    pub fn snapshot(&self) -> Vec<Order> {
+        self.bids
+            .values()
+            .rev()
+            .chain(self.asks.values())
+            .flatten()
+            .cloned()
+            .collect()
+    }
     pub fn best_bid(&self) -> Option<Price> {
         self.bids.keys().next_back().copied()
     }
